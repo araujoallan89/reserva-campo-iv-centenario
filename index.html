@@ -72,7 +72,7 @@
   <!-- ABA 1: FORMULÁRIO DO MORADOR -->
   <div id="aba-morador">
     <h2>Agendamento do Campo</h2>
-    <p class="aviso">Limite máximo: <strong>2 horas por dia</strong> por responsável/unidade. Obrigatório ser maior de 18 anos e informar <strong>CPF válido (11 dígitos)</strong>.</p>
+    <p class="aviso">Limite máximo: <strong>2 horas por dia</strong> por responsável/unidade. Agendamento com no mínimo <strong>1 dia de antecedência</strong>, obrigatório ser maior de 18 anos e informar <strong>CPF válido (11 dígitos)</strong>.</p>
 
     <form id="formReserva">
       <label for="morador">Nome do Responsável pela Locação *</label>
@@ -106,7 +106,7 @@
 
       <div class="grid-2">
         <div>
-          <label for="data">Data da Locação *</label>
+          <label for="data">Data da Locação (mín. 1 dia de antecedência) *</label>
           <input type="date" id="data" required>
         </div>
         <div>
@@ -312,8 +312,15 @@
     this.value = formatarCPF(this.value);
   });
 
+  function obterAmanhaISO() {
+    const agora = new Date();
+    const amanha = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
+    return amanha.toLocaleDateString("en-CA");
+  }
+
   const hojeISO = new Date().toLocaleDateString("en-CA");
-  document.getElementById("data").min = hojeISO;
+  const amanhaISO = obterAmanhaISO();
+  document.getElementById("data").min = amanhaISO;
   document.getElementById("filtroData").value = hojeISO;
   document.getElementById("relInicio").value = hojeISO;
   document.getElementById("relFim").value = hojeISO;
@@ -331,6 +338,17 @@
   inputData.addEventListener("change", async function() {
     const dataEscolhida = this.value;
     if (!dataEscolhida) return;
+
+    const minAtual = obterAmanhaISO();
+    this.min = minAtual;
+
+    if (dataEscolhida < minAtual) {
+      alert("As reservas devem ser feitas com pelo menos 1 dia de antecedência (a partir de amanhã).");
+      this.value = "";
+      selectHorario.innerHTML = `<option value="">Selecione primeiro uma data...</option>`;
+      selectHorario.disabled = true;
+      return;
+    }
 
     selectHorario.disabled = true;
     selectHorario.innerHTML = `<option value="">Verificando horários...</option>`;
@@ -374,6 +392,15 @@
     const cpfLimpo = apenasDigitos(inputCPF.value);
     const bloco = document.getElementById("bloco").value;
     const apartamento = document.getElementById("apartamento").value;
+    const dataReserva = inputData.value;
+    const minAtual = obterAmanhaISO();
+
+    if (!dataReserva || dataReserva < minAtual) {
+      alert("As reservas devem ser feitas com pelo menos 1 dia de antecedência (a partir de amanhã).");
+      inputData.min = minAtual;
+      inputData.focus();
+      return;
+    }
 
     if (!bloco || !apartamento) {
       alert("Selecione o bloco e o apartamento.");
@@ -405,7 +432,6 @@
       const client = obterClienteSupabase();
       const email = document.getElementById("email").value.trim().toLowerCase();
       const unidade = `Bloco ${bloco} - Apt ${apartamento}`;
-      const dataReserva = inputData.value;
       const optSelecionada = selectHorario.options[selectHorario.selectedIndex];
       const duracaoNova = Number(optSelecionada?.dataset?.horas || 1);
 
@@ -468,6 +494,7 @@
       window.open(`https://wa.me/${TELEFONE_ZELADOR}?text=${encodeURIComponent(mensagem)}`, "_blank");
 
       this.reset();
+      inputData.min = obterAmanhaISO();
       selectHorario.innerHTML = `<option value="">Selecione primeiro uma data...</option>`;
       selectHorario.disabled = true;
     } catch (err) {
