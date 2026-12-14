@@ -23,6 +23,8 @@
     input, select, textarea { width: 100%; padding: 0.65rem; margin-top: 0.3rem; border: 1px solid var(--borda); border-radius: 6px; box-sizing: border-box; font-size: 0.95rem; background: #fff; }
     .checkbox-row { display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 1rem; font-size: 0.88rem; line-height: 1.35; }
     .checkbox-row input[type="checkbox"] { width: auto; margin-top: 0.15rem; flex-shrink: 0; }
+    .lgpd-box { margin-top: 1rem; padding: 0.8rem 0.95rem; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid var(--verde); border-radius: 6px; font-size: 0.83rem; color: #334155; line-height: 1.45; }
+    .lgpd-box strong { color: #0f172a; }
     button.primary { margin-top: 1.25rem; width: 100%; padding: 0.85rem; background: var(--verde); color: #fff; border: none; border-radius: 6px; font-size: 1rem; font-weight: 600; cursor: pointer; }
     button.primary:hover { background: var(--verde-escuro); }
     button.primary:disabled { background: #9ca3af; cursor: not-allowed; }
@@ -120,9 +122,14 @@
       <label for="convidados">Convidados Não Moradores (Nome e CPF válido por linha)</label>
       <textarea id="convidados" rows="4" placeholder="Ex:&#10;Ana Souza - 123.456.789-01&#10;Pedro Lima - 98765432100&#10;Deixe em branco se houver apenas moradores."></textarea>
 
+      <div class="lgpd-box">
+        <strong>Aviso de Privacidade e Proteção de Dados (LGPD — Lei nº 13.709/2018):</strong><br>
+        Os dados pessoais informados (nome, CPF, e-mail, unidade e identificação dos convidados) são coletados pelo <strong>Condomínio IV Centenário</strong> exclusivamente para controle de acesso na portaria, segurança patrimonial, gestão das reservas do campo e cumprimento das normas internas. Os registros são de acesso restrito à administração/zeladoria e os CPFs são mascarados em relatórios exportados.
+      </div>
+
       <label class="checkbox-row">
         <input type="checkbox" id="maior18" required>
-        <span>Declaro que sou <strong>maior de 18 anos</strong> e me responsabilizo pelo uso do campo e pelos convidados informados.</span>
+        <span>Declaro que sou <strong>maior de 18 anos</strong>, me responsabilizo pelo uso do campo e pelos convidados informados, e estou ciente do tratamento dos dados acima nos termos da LGPD.</span>
       </label>
 
       <button type="submit" id="btnSubmit" class="primary">Confirmar e Avisar Zelador</button>
@@ -145,7 +152,7 @@
       <div id="listaReservas"></div>
 
       <h3>Relatório para Arquivamento (Administração)</h3>
-      <p class="aviso">Gere um consolidado com todos os campos inseridos por período e exporte em CSV ou imprima/salve em PDF.</p>
+      <p class="aviso">Gere um consolidado por período com <strong>mascaramento parcial de CPF (LGPD)</strong> e exporte em CSV ou imprima/salve em PDF.</p>
       <div class="grid-2">
         <div>
           <label for="relInicio">Data Inicial</label>
@@ -246,6 +253,21 @@
     if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
     if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
     return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9, 11)}`;
+  }
+
+  // Mascara parcialmente o CPF no padrão LGPD: ***.456.789-**
+  function mascararCPF(valor) {
+    const d = apenasDigitos(valor);
+    if (d.length !== 11) return valor || "";
+    return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`;
+  }
+
+  // Mascara todos os CPFs encontrados dentro do texto da lista de convidados
+  function mascararCPFsNoTexto(texto) {
+    return String(texto || "").replace(/(?:\d{3}\.?\d{3}\.?\d{3}-?\d{2})/g, match => {
+      const d = apenasDigitos(match);
+      return d.length === 11 ? mascararCPF(d) : match;
+    });
   }
 
   function validarCPF(cpfRaw) {
@@ -421,7 +443,7 @@
     }
 
     if (!maior18Checked) {
-      alert("É obrigatório confirmar que o responsável pela locação é maior de 18 anos.");
+      alert("É obrigatório confirmar que o responsável pela locação é maior de 18 anos e está ciente do aviso de proteção de dados.");
       return;
     }
 
@@ -638,16 +660,16 @@
           <td>${r.horario}</td>
           <td>${r.duracao_horas || 1}h</td>
           <td>${r.morador}</td>
-          <td>${r.cpf || ""}</td>
+          <td>${mascararCPF(r.cpf)}</td>
           <td>${r.email || ""}</td>
           <td>${r.unidade}</td>
           <td>${r.maior_18 ? "Sim" : "Não"}</td>
-          <td class="pre-cell">${r.convidados || ""}</td>
+          <td class="pre-cell">${mascararCPFsNoTexto(r.convidados)}</td>
         </tr>
       `).join("");
 
       area.innerHTML = `
-        <p class="aviso"><strong>Total de reservas no período:</strong> ${ultimoRelatorio.length} (${formatarDataBR(inicio)} a ${formatarDataBR(fim)})</p>
+        <p class="aviso"><strong>Total de reservas no período:</strong> ${ultimoRelatorio.length} (${formatarDataBR(inicio)} a ${formatarDataBR(fim)}) — <em>CPFs mascarados conforme LGPD</em></p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -656,7 +678,7 @@
                 <th>Horário</th>
                 <th>Duração</th>
                 <th>Responsável</th>
-                <th>CPF</th>
+                <th>CPF (LGPD)</th>
                 <th>E-mail</th>
                 <th>Unidade</th>
                 <th>+18</th>
@@ -691,11 +713,11 @@
       "Horario",
       "Duracao_Horas",
       "Responsavel",
-      "CPF",
+      "CPF_LGPD",
       "Email",
       "Unidade",
       "Maior_18",
-      "Convidados",
+      "Convidados_LGPD",
       "Registrado_Em"
     ].map(escaparCSV).join(";");
 
@@ -704,11 +726,11 @@
       r.horario,
       r.duracao_horas || 1,
       r.morador,
-      r.cpf || "",
+      mascararCPF(r.cpf),
       r.email || "",
       r.unidade,
       r.maior_18 ? "Sim" : "Nao",
-      r.convidados || "",
+      mascararCPFsNoTexto(r.convidados),
       r.created_at ? new Date(r.created_at).toLocaleString("pt-BR") : ""
     ].map(escaparCSV).join(";"));
 
