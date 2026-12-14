@@ -7,9 +7,9 @@
   <link rel="icon" type="image/png" href="4centenario.png">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    :root { --verde: #16a34a; --verde-escuro: #15803d; --cinza-bg: #f3f4f6; --borda: #d1d5db; }
+    :root { --verde: #16a34a; --verde-escuro: #15803d; --cinza-bg: #f3f4f6; --borda: #d1d5db; --azul: #2563eb; }
     body { font-family: system-ui, -apple-system, sans-serif; background: var(--cinza-bg); color: #1f2937; margin: 0; padding: 1rem; }
-    .container { max-width: 580px; margin: 1rem auto; background: #fff; padding: 1.5rem; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    .container { max-width: 720px; margin: 1rem auto; background: #fff; padding: 1.5rem; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
     .brand-header { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1.1rem; }
     .brand-logo { width: 46px; height: 46px; object-fit: contain; border-radius: 8px; flex-shrink: 0; }
     .brand-title { margin: 0; font-size: 1.3rem; color: #111827; line-height: 1.2; }
@@ -18,13 +18,20 @@
     .tab-btn { flex: 1; padding: 0.6rem; border: 1px solid var(--borda); background: #fff; border-radius: 6px; font-weight: 600; cursor: pointer; color: #4b5563; }
     .tab-btn.active { background: var(--verde); color: #fff; border-color: var(--verde); }
     h2 { margin: 0 0 1rem; font-size: 1.2rem; color: #111827; }
+    h3 { margin: 1.5rem 0 0.5rem; font-size: 1.05rem; color: #111827; }
     label { display: block; margin-top: 0.9rem; font-weight: 600; font-size: 0.88rem; }
-    input, select, textarea { width: 100%; padding: 0.65rem; margin-top: 0.3rem; border: 1px solid var(--borda); border-radius: 6px; box-sizing: border-box; font-size: 0.95rem; }
+    input, select, textarea { width: 100%; padding: 0.65rem; margin-top: 0.3rem; border: 1px solid var(--borda); border-radius: 6px; box-sizing: border-box; font-size: 0.95rem; background: #fff; }
     .checkbox-row { display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 1rem; font-size: 0.88rem; line-height: 1.35; }
     .checkbox-row input[type="checkbox"] { width: auto; margin-top: 0.15rem; flex-shrink: 0; }
     button.primary { margin-top: 1.25rem; width: 100%; padding: 0.85rem; background: var(--verde); color: #fff; border: none; border-radius: 6px; font-size: 1rem; font-weight: 600; cursor: pointer; }
     button.primary:hover { background: var(--verde-escuro); }
     button.primary:disabled { background: #9ca3af; cursor: not-allowed; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
+    .btn-sec { padding: 0.6rem 0.9rem; border: none; border-radius: 6px; font-weight: 600; font-size: 0.88rem; cursor: pointer; color: #fff; background: var(--azul); }
+    .btn-sec:hover { opacity: 0.92; }
+    .btn-csv { background: #0f766e; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
     .hidden { display: none; }
     .card-reserva { border: 1px solid var(--borda); border-radius: 8px; padding: 0.9rem; margin-top: 0.8rem; background: #fafafa; }
     .card-header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: #111827; }
@@ -33,6 +40,17 @@
     .btn-cancelar { background: #ef4444; color: #fff; border: none; padding: 0.35rem 0.65rem; border-radius: 4px; font-size: 0.8rem; cursor: pointer; }
     .btn-cancelar:hover { background: #dc2626; }
     .aviso { font-size: 0.85rem; color: #6b7280; margin-top: 0.4rem; }
+    .table-wrap { overflow-x: auto; margin-top: 0.8rem; border: 1px solid var(--borda); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 0.55rem 0.65rem; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: top; }
+    th { background: #f9fafb; font-weight: 700; color: #111827; white-space: nowrap; }
+    .pre-cell { white-space: pre-line; min-width: 180px; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .container { box-shadow: none; max-width: 100%; margin: 0; padding: 0.5rem; }
+      .tabs, #loginZelador, #filtroData, #relInicio, #relFim, .btn-row, .btn-cancelar, label[for="filtroData"], label[for="relInicio"], label[for="relFim"], #aba-morador { display: none !important; }
+      #aba-zelador, #conteudoZelador { display: block !important; }
+    }
   </style>
 </head>
 <body>
@@ -54,28 +72,53 @@
   <!-- ABA 1: FORMULÁRIO DO MORADOR -->
   <div id="aba-morador">
     <h2>Agendamento do Campo</h2>
-    <p class="aviso">Limite máximo: <strong>2 horas por dia</strong> por responsável/unidade. Obrigatório ser maior de 18 anos.</p>
+    <p class="aviso">Limite máximo: <strong>2 horas por dia</strong> por responsável/unidade. Obrigatório ser maior de 18 anos e informar <strong>CPF válido (11 dígitos)</strong>.</p>
 
     <form id="formReserva">
       <label for="morador">Nome do Responsável pela Locação *</label>
       <input type="text" id="morador" required placeholder="Ex: Carlos Silva">
 
-      <label for="email">E-mail do Responsável *</label>
-      <input type="email" id="email" required placeholder="Ex: carlos.silva@email.com">
+      <div class="grid-2">
+        <div>
+          <label for="cpf">CPF do Responsável (11 dígitos) *</label>
+          <input type="text" id="cpf" inputmode="numeric" maxlength="14" required placeholder="000.000.000-00">
+        </div>
+        <div>
+          <label for="email">E-mail do Responsável *</label>
+          <input type="email" id="email" required placeholder="Ex: carlos.silva@email.com">
+        </div>
+      </div>
 
-      <label for="unidade">Bloco / Apartamento *</label>
-      <input type="text" id="unidade" required placeholder="Ex: Bloco B - Apt 302">
+      <div class="grid-2">
+        <div>
+          <label for="bloco">Bloco *</label>
+          <select id="bloco" required>
+            <option value="">Selecione o bloco...</option>
+          </select>
+        </div>
+        <div>
+          <label for="apartamento">Apartamento (1º ao 3º andar) *</label>
+          <select id="apartamento" required>
+            <option value="">Selecione o apartamento...</option>
+          </select>
+        </div>
+      </div>
 
-      <label for="data">Data da Locação *</label>
-      <input type="date" id="data" required>
+      <div class="grid-2">
+        <div>
+          <label for="data">Data da Locação *</label>
+          <input type="date" id="data" required>
+        </div>
+        <div>
+          <label for="horario">Horário Disponível (1h cada) *</label>
+          <select id="horario" required disabled>
+            <option value="">Selecione primeiro uma data...</option>
+          </select>
+        </div>
+      </div>
 
-      <label for="horario">Horário Disponível (1h cada) *</label>
-      <select id="horario" required disabled>
-        <option value="">Selecione primeiro uma data...</option>
-      </select>
-
-      <label for="convidados">Convidados Não Moradores (Nome e RG/CPF)</label>
-      <textarea id="convidados" rows="4" placeholder="Um por linha para liberação na portaria. Deixe em branco se houver apenas moradores."></textarea>
+      <label for="convidados">Convidados Não Moradores (Nome e CPF válido por linha)</label>
+      <textarea id="convidados" rows="4" placeholder="Ex:&#10;Ana Souza - 123.456.789-01&#10;Pedro Lima - 98765432100&#10;Deixe em branco se houver apenas moradores."></textarea>
 
       <label class="checkbox-row">
         <input type="checkbox" id="maior18" required>
@@ -100,6 +143,25 @@
       <label for="filtroData">Consultar Reservas do Dia:</label>
       <input type="date" id="filtroData" onchange="carregarReservasZelador()">
       <div id="listaReservas"></div>
+
+      <h3>Relatório para Arquivamento (Administração)</h3>
+      <p class="aviso">Gere um consolidado com todos os campos inseridos por período e exporte em CSV ou imprima/salve em PDF.</p>
+      <div class="grid-2">
+        <div>
+          <label for="relInicio">Data Inicial</label>
+          <input type="date" id="relInicio">
+        </div>
+        <div>
+          <label for="relFim">Data Final</label>
+          <input type="date" id="relFim">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn-sec" onclick="gerarRelatorio()">Gerar Relatório</button>
+        <button type="button" class="btn-sec btn-csv" onclick="exportarRelatorioCSV()">Exportar CSV (Excel)</button>
+        <button type="button" class="btn-sec" style="background:#374151;" onclick="window.print()">Imprimir / Salvar PDF</button>
+      </div>
+      <div id="areaRelatorio"></div>
     </div>
   </div>
 </div>
@@ -127,6 +189,43 @@
 
   let db = null;
   let pinAutenticado = "";
+  let ultimoRelatorio = [];
+
+  function popularBlocosEApartamentos() {
+    const selectBloco = document.getElementById("bloco");
+    const selectApto = document.getElementById("apartamento");
+
+    // Blocos A01 até A23
+    for (let i = 1; i <= 23; i++) {
+      const cod = `A${String(i).padStart(2, "0")}`;
+      const opt = document.createElement("option");
+      opt.value = cod;
+      opt.textContent = `Bloco ${cod}`;
+      selectBloco.appendChild(opt);
+    }
+
+    // Blocos B01 até B20
+    for (let i = 1; i <= 20; i++) {
+      const cod = `B${String(i).padStart(2, "0")}`;
+      const opt = document.createElement("option");
+      opt.value = cod;
+      opt.textContent = `Bloco ${cod}`;
+      selectBloco.appendChild(opt);
+    }
+
+    // 3 andares (1º, 2º, 3º), 4 apartamentos por andar (101..104, 201..204, 301..304)
+    for (let andar = 1; andar <= 3; andar++) {
+      for (let ap = 1; ap <= 4; ap++) {
+        const numeroApto = `${andar}0${ap}`;
+        const opt = document.createElement("option");
+        opt.value = numeroApto;
+        opt.textContent = `Apt ${numeroApto} (${andar}º andar)`;
+        selectApto.appendChild(opt);
+      }
+    }
+  }
+
+  popularBlocosEApartamentos();
 
   function obterClienteSupabase() {
     if (db) return db;
@@ -137,9 +236,87 @@
     return db;
   }
 
+  function apenasDigitos(valor) {
+    return String(valor || "").replace(/\D/g, "");
+  }
+
+  function formatarCPF(valor) {
+    const d = apenasDigitos(valor).slice(0, 11);
+    if (d.length <= 3) return d;
+    if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+    if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+    return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9, 11)}`;
+  }
+
+  function validarCPF(cpfRaw) {
+    const cpf = apenasDigitos(cpfRaw);
+    if (cpf.length !== 11) return false;
+    if (/^(\d)\1{10}$/.test(cpf)) return false;
+
+    let soma = 0;
+    for (let i = 0; i < 9; i++) soma += Number(cpf[i]) * (10 - i);
+    let resto = (soma * 10) % 11;
+    if (resto === 10 || resto === 11) resto = 0;
+    if (resto !== Number(cpf[9])) return false;
+
+    soma = 0;
+    for (let i = 0; i < 10; i++) soma += Number(cpf[i]) * (11 - i);
+    resto = (soma * 10) % 11;
+    if (resto === 10 || resto === 11) resto = 0;
+    return resto === Number(cpf[10]);
+  }
+
+  function validarEFormatarConvidados(textoRaw) {
+    const limpo = String(textoRaw || "").trim();
+    if (!limpo) {
+      return { ok: true, textoFormatado: "Nenhum convidado externo" };
+    }
+
+    const linhas = limpo.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const formatadas = [];
+
+    for (let i = 0; i < linhas.length; i++) {
+      const linha = linhas[i];
+      const matchCPF = linha.match(/(?:\d{3}\.?\d{3}\.?\d{3}-?\d{2})/);
+      if (!matchCPF) {
+        return {
+          ok: false,
+          erro: `Linha ${i + 1} dos convidados ("${linha}") deve conter um CPF válido com 11 dígitos.`
+        };
+      }
+
+      const cpfDigitos = apenasDigitos(matchCPF[0]);
+      if (!validarCPF(cpfDigitos)) {
+        return {
+          ok: false,
+          erro: `CPF inválido (${matchCPF[0]}) na linha ${i + 1} dos convidados.`
+        };
+      }
+
+      const nomeParte = linha.replace(matchCPF[0], "").replace(/[-–—|;,]+$/g, "").replace(/^[-–—|;,]+/g, "").trim();
+      if (!nomeParte) {
+        return {
+          ok: false,
+          erro: `Informe também o nome do convidado na linha ${i + 1}.`
+        };
+      }
+
+      formatadas.push(`${nomeParte} — CPF: ${formatarCPF(cpfDigitos)}`);
+    }
+
+    return { ok: true, textoFormatado: formatadas.join("\n") };
+  }
+
+  const inputCPF = document.getElementById("cpf");
+  inputCPF.addEventListener("input", function() {
+    this.value = formatarCPF(this.value);
+  });
+
   const hojeISO = new Date().toLocaleDateString("en-CA");
   document.getElementById("data").min = hojeISO;
   document.getElementById("filtroData").value = hojeISO;
+  document.getElementById("relInicio").value = hojeISO;
+  document.getElementById("relFim").value = hojeISO;
 
   function mudarAba(aba, btn) {
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -194,6 +371,27 @@
     e.preventDefault();
     const btn = document.getElementById("btnSubmit");
     const maior18Checked = document.getElementById("maior18").checked;
+    const cpfLimpo = apenasDigitos(inputCPF.value);
+    const bloco = document.getElementById("bloco").value;
+    const apartamento = document.getElementById("apartamento").value;
+
+    if (!bloco || !apartamento) {
+      alert("Selecione o bloco e o apartamento.");
+      return;
+    }
+
+    if (!validarCPF(cpfLimpo)) {
+      alert("Informe um CPF válido com 11 dígitos para o responsável pela locação.");
+      inputCPF.focus();
+      return;
+    }
+
+    const validacaoConvidados = validarEFormatarConvidados(document.getElementById("convidados").value);
+    if (!validacaoConvidados.ok) {
+      alert(validacaoConvidados.erro);
+      document.getElementById("convidados").focus();
+      return;
+    }
 
     if (!maior18Checked) {
       alert("É obrigatório confirmar que o responsável pela locação é maior de 18 anos.");
@@ -206,7 +404,7 @@
     try {
       const client = obterClienteSupabase();
       const email = document.getElementById("email").value.trim().toLowerCase();
-      const unidade = document.getElementById("unidade").value.trim();
+      const unidade = `Bloco ${bloco} - Apt ${apartamento}`;
       const dataReserva = inputData.value;
       const optSelecionada = selectHorario.options[selectHorario.selectedIndex];
       const duracaoNova = Number(optSelecionada?.dataset?.horas || 1);
@@ -228,15 +426,18 @@
         return;
       }
 
+      const cpfFormatado = formatarCPF(cpfLimpo);
+
       const payload = {
         morador: document.getElementById("morador").value.trim(),
+        cpf: cpfFormatado,
         email,
         unidade,
         data_reserva: dataReserva,
         horario: selectHorario.value,
         duracao_horas: duracaoNova,
         maior_18: true,
-        convidados: document.getElementById("convidados").value.trim() || "Nenhum convidado externo"
+        convidados: validacaoConvidados.textoFormatado
       };
 
       const { error } = await client.from("reservas_campo").insert([payload]);
@@ -257,6 +458,7 @@
       const mensagem =
         `*RESERVA CONFIRMADA - CAMPO DE FUTEBOL*\n\n` +
         `*Responsável (+18):* ${payload.morador}\n` +
+        `*CPF:* ${payload.cpf}\n` +
         `*E-mail:* ${payload.email}\n` +
         `*Unidade:* ${payload.unidade}\n` +
         `*Data:* ${dia}/${mes}/${ano}\n` +
@@ -286,6 +488,12 @@
     carregarReservasZelador();
   }
 
+  function resetarPinPainel() {
+    pinAutenticado = "";
+    document.getElementById("loginZelador").classList.remove("hidden");
+    document.getElementById("conteudoZelador").classList.add("hidden");
+  }
+
   async function carregarReservasZelador() {
     const dataFiltro = document.getElementById("filtroData").value;
     const container = document.getElementById("listaReservas");
@@ -300,11 +508,7 @@
 
       if (error) {
         alert("Não foi possível acessar as reservas: " + error.message);
-        if (error.message.includes("PIN")) {
-          pinAutenticado = "";
-          document.getElementById("loginZelador").classList.remove("hidden");
-          document.getElementById("conteudoZelador").classList.add("hidden");
-        }
+        if (error.message.includes("PIN")) resetarPinPainel();
         container.innerHTML = "";
         return;
       }
@@ -322,7 +526,7 @@
           </div>
           <div style="margin-top:0.5rem;">
             <strong>${r.morador}</strong> — ${r.unidade}<br>
-            <span class="aviso">E-mail: ${r.email || "Não informado"} | +18: ${r.maior_18 ? "Sim" : "Não"}</span>
+            <span class="aviso">CPF: ${r.cpf || "Não informado"} | E-mail: ${r.email || "Não informado"} | +18: ${r.maior_18 ? "Sim" : "Não"}</span>
           </div>
           <div class="convidados-box">
             <strong>Convidados externos:</strong><br>${r.convidados}
@@ -346,18 +550,152 @@
 
       if (error) {
         alert("Não foi possível cancelar: " + error.message);
-        if (error.message.includes("PIN")) {
-          pinAutenticado = "";
-          document.getElementById("loginZelador").classList.remove("hidden");
-          document.getElementById("conteudoZelador").classList.add("hidden");
-        }
+        if (error.message.includes("PIN")) resetarPinPainel();
         return;
       }
 
       carregarReservasZelador();
+      if (ultimoRelatorio.length) gerarRelatorio();
     } catch (err) {
       alert("Erro ao cancelar reserva: " + err.message);
     }
+  }
+
+  function formatarDataBR(dataIso) {
+    if (!dataIso) return "";
+    const [ano, mes, dia] = String(dataIso).split("-");
+    return dia && mes && ano ? `${dia}/${mes}/${ano}` : dataIso;
+  }
+
+  async function gerarRelatorio() {
+    const inicio = document.getElementById("relInicio").value;
+    const fim = document.getElementById("relFim").value;
+    const area = document.getElementById("areaRelatorio");
+
+    if (!inicio || !fim) {
+      alert("Selecione a data inicial e a data final do relatório.");
+      return;
+    }
+    if (inicio > fim) {
+      alert("A data inicial não pode ser maior que a data final.");
+      return;
+    }
+
+    area.innerHTML = `<p class="aviso">Gerando relatório...</p>`;
+
+    try {
+      const client = obterClienteSupabase();
+      const { data, error } = await client.rpc("relatorio_reservas_zelador", {
+        data_inicio: inicio,
+        data_fim: fim,
+        pin_acesso: pinAutenticado
+      });
+
+      if (error) {
+        alert("Não foi possível gerar o relatório: " + error.message);
+        if (error.message.includes("PIN")) resetarPinPainel();
+        area.innerHTML = "";
+        return;
+      }
+
+      ultimoRelatorio = data || [];
+
+      if (!ultimoRelatorio.length) {
+        area.innerHTML = `<p class="aviso">Nenhuma reserva encontrada entre ${formatarDataBR(inicio)} e ${formatarDataBR(fim)}.</p>`;
+        return;
+      }
+
+      const linhasHtml = ultimoRelatorio.map(r => `
+        <tr>
+          <td>${formatarDataBR(r.data_reserva)}</td>
+          <td>${r.horario}</td>
+          <td>${r.duracao_horas || 1}h</td>
+          <td>${r.morador}</td>
+          <td>${r.cpf || ""}</td>
+          <td>${r.email || ""}</td>
+          <td>${r.unidade}</td>
+          <td>${r.maior_18 ? "Sim" : "Não"}</td>
+          <td class="pre-cell">${r.convidados || ""}</td>
+        </tr>
+      `).join("");
+
+      area.innerHTML = `
+        <p class="aviso"><strong>Total de reservas no período:</strong> ${ultimoRelatorio.length} (${formatarDataBR(inicio)} a ${formatarDataBR(fim)})</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Horário</th>
+                <th>Duração</th>
+                <th>Responsável</th>
+                <th>CPF</th>
+                <th>E-mail</th>
+                <th>Unidade</th>
+                <th>+18</th>
+                <th>Convidados</th>
+              </tr>
+            </thead>
+            <tbody>${linhasHtml}</tbody>
+          </table>
+        </div>
+      `;
+    } catch (err) {
+      area.innerHTML = `<p class="aviso">Erro ao gerar relatório: ${err.message}</p>`;
+    }
+  }
+
+  function escaparCSV(valor) {
+    const str = String(valor ?? "").replace(/"/g, '""');
+    return `"${str}"`;
+  }
+
+  function exportarRelatorioCSV() {
+    if (!ultimoRelatorio.length) {
+      alert("Gere o relatório primeiro para exportar o CSV.");
+      return;
+    }
+
+    const inicio = document.getElementById("relInicio").value;
+    const fim = document.getElementById("relFim").value;
+
+    const cabecalho = [
+      "Data",
+      "Horario",
+      "Duracao_Horas",
+      "Responsavel",
+      "CPF",
+      "Email",
+      "Unidade",
+      "Maior_18",
+      "Convidados",
+      "Registrado_Em"
+    ].map(escaparCSV).join(";");
+
+    const linhas = ultimoRelatorio.map(r => [
+      formatarDataBR(r.data_reserva),
+      r.horario,
+      r.duracao_horas || 1,
+      r.morador,
+      r.cpf || "",
+      r.email || "",
+      r.unidade,
+      r.maior_18 ? "Sim" : "Nao",
+      r.convidados || "",
+      r.created_at ? new Date(r.created_at).toLocaleString("pt-BR") : ""
+    ].map(escaparCSV).join(";"));
+
+    const csvContent = "\uFEFF" + [cabecalho, ...linhas].join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `relatorio_campo_${inicio}_a_${fim}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   }
 </script>
 
