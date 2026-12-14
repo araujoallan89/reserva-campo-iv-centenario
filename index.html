@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reserva Campo de Futebol - Condomínio IV Centenário</title>
+  <link rel="icon" type="image/png" href="4centenario.png">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --verde: #16a34a; --verde-escuro: #15803d; --cinza-bg: #f3f4f6; --borda: #d1d5db; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--cinza-bg); color: #1f2937; margin: 0; padding: 1rem; }
+    .container { max-width: 580px; margin: 1rem auto; background: #fff; padding: 1.5rem; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    .brand-header { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1.1rem; }
+    .brand-logo { width: 46px; height: 46px; object-fit: contain; border-radius: 8px; flex-shrink: 0; }
+    .brand-title { margin: 0; font-size: 1.3rem; color: #111827; line-height: 1.2; }
+    .brand-subtitle { margin: 0.15rem 0 0; font-size: 0.84rem; color: #6b7280; }
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--borda); padding-bottom: 0.75rem; }
+    .tab-btn { flex: 1; padding: 0.6rem; border: 1px solid var(--borda); background: #fff; border-radius: 6px; font-weight: 600; cursor: pointer; color: #4b5563; }
+    .tab-btn.active { background: var(--verde); color: #fff; border-color: var(--verde); }
+    h2 { margin: 0 0 1rem; font-size: 1.2rem; color: #111827; }
+    label { display: block; margin-top: 0.9rem; font-weight: 600; font-size: 0.88rem; }
+    input, select, textarea { width: 100%; padding: 0.65rem; margin-top: 0.3rem; border: 1px solid var(--borda); border-radius: 6px; box-sizing: border-box; font-size: 0.95rem; }
+    .checkbox-row { display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 1rem; font-size: 0.88rem; line-height: 1.35; }
+    .checkbox-row input[type="checkbox"] { width: auto; margin-top: 0.15rem; flex-shrink: 0; }
+    button.primary { margin-top: 1.25rem; width: 100%; padding: 0.85rem; background: var(--verde); color: #fff; border: none; border-radius: 6px; font-size: 1rem; font-weight: 600; cursor: pointer; }
+    button.primary:hover { background: var(--verde-escuro); }
+    button.primary:disabled { background: #9ca3af; cursor: not-allowed; }
+    .hidden { display: none; }
+    .card-reserva { border: 1px solid var(--borda); border-radius: 8px; padding: 0.9rem; margin-top: 0.8rem; background: #fafafa; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: #111827; }
+    .badge { background: #dcfce7; color: #166534; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; }
+    .convidados-box { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed var(--borda); font-size: 0.88rem; white-space: pre-line; }
+    .btn-cancelar { background: #ef4444; color: #fff; border: none; padding: 0.35rem 0.65rem; border-radius: 4px; font-size: 0.8rem; cursor: pointer; }
+    .btn-cancelar:hover { background: #dc2626; }
+    .aviso { font-size: 0.85rem; color: #6b7280; margin-top: 0.4rem; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header class="brand-header">
+    <img class="brand-logo" src="4centenario.png" alt="Logo do Condomínio">
+    <div>
+      <h1 class="brand-title">Reserva do Campo - Condomínio IV Centenário</h1>
+      <p class="brand-subtitle">Agendamento e controle de convidados</p>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button type="button" class="tab-btn active" onclick="mudarAba('morador', this)">Reservar Campo</button>
+    <button type="button" class="tab-btn" onclick="mudarAba('zelador', this)">Painel do Zelador</button>
+  </div>
+
+  <!-- ABA 1: FORMULÁRIO DO MORADOR -->
+  <div id="aba-morador">
+    <h2>Agendamento do Campo</h2>
+    <p class="aviso">Limite máximo: <strong>2 horas por dia</strong> por responsável/unidade. Obrigatório ser maior de 18 anos.</p>
+
+    <form id="formReserva">
+      <label for="morador">Nome do Responsável pela Locação *</label>
+      <input type="text" id="morador" required placeholder="Ex: Carlos Silva">
+
+      <label for="email">E-mail do Responsável *</label>
+      <input type="email" id="email" required placeholder="Ex: carlos.silva@email.com">
+
+      <label for="unidade">Bloco / Apartamento *</label>
+      <input type="text" id="unidade" required placeholder="Ex: Bloco B - Apt 302">
+
+      <label for="data">Data da Locação *</label>
+      <input type="date" id="data" required>
+
+      <label for="horario">Horário Disponível (1h cada) *</label>
+      <select id="horario" required disabled>
+        <option value="">Selecione primeiro uma data...</option>
+      </select>
+
+      <label for="convidados">Convidados Não Moradores (Nome e RG/CPF)</label>
+      <textarea id="convidados" rows="4" placeholder="Um por linha para liberação na portaria. Deixe em branco se houver apenas moradores."></textarea>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="maior18" required>
+        <span>Declaro que sou <strong>maior de 18 anos</strong> e me responsabilizo pelo uso do campo e pelos convidados informados.</span>
+      </label>
+
+      <button type="submit" id="btnSubmit" class="primary">Confirmar e Avisar Zelador</button>
+    </form>
+  </div>
+
+  <!-- ABA 2: PAINEL DO ZELADOR -->
+  <div id="aba-zelador" class="hidden">
+    <h2>Controle de Reservas (Zeladoria)</h2>
+
+    <div id="loginZelador">
+      <label for="pinZelador">PIN de Acesso da Zeladoria *</label>
+      <input type="password" id="pinZelador" placeholder="Digite o PIN da zeladoria">
+      <button type="button" class="primary" onclick="acessarPainel()">Entrar no Painel</button>
+    </div>
+
+    <div id="conteudoZelador" class="hidden">
+      <label for="filtroData">Consultar Reservas do Dia:</label>
+      <input type="date" id="filtroData" onchange="carregarReservasZelador()">
+      <div id="listaReservas"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ================= CONFIGURAÇÕES =================
+  const SUPABASE_URL = "https://mgxanwjpebzcjgbgzply.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_KjcQVLNpYDAr_cDAvhEsnw_xubZGZRR";
+  const TELEFONE_ZELADOR = "5521983390061"; // DDI + DDD + Número
+  const LIMITE_HORAS_DIA = 2;
+
+  const GRADE_HORARIOS = [
+    { label: "08:00 às 09:00", horas: 1 },
+    { label: "09:00 às 10:00", horas: 1 },
+    { label: "10:00 às 11:00", horas: 1 },
+    { label: "11:00 às 12:00", horas: 1 },
+    { label: "16:00 às 17:00", horas: 1 },
+    { label: "17:00 às 18:00", horas: 1 },
+    { label: "18:00 às 19:00", horas: 1 },
+    { label: "19:00 às 20:00", horas: 1 },
+    { label: "20:00 às 21:00", horas: 1 },
+    { label: "21:00 às 22:00", horas: 1 }
+  ];
+  // =================================================
+
+  let db = null;
+  let pinAutenticado = "";
+
+  function obterClienteSupabase() {
+    if (db) return db;
+    if (!SUPABASE_URL || !SUPABASE_KEY || SUPABASE_URL.includes("COLE_AQUI")) {
+      throw new Error("Configure SUPABASE_URL e SUPABASE_KEY no código antes de testar.");
+    }
+    db = window.supabase.createClient(SUPABASE_URL.replace(/\/+$/, ""), SUPABASE_KEY);
+    return db;
+  }
+
+  const hojeISO = new Date().toLocaleDateString("en-CA");
+  document.getElementById("data").min = hojeISO;
+  document.getElementById("filtroData").value = hojeISO;
+
+  function mudarAba(aba, btn) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("aba-morador").classList.toggle("hidden", aba !== "morador");
+    document.getElementById("aba-zelador").classList.toggle("hidden", aba !== "zelador");
+  }
+
+  const inputData = document.getElementById("data");
+  const selectHorario = document.getElementById("horario");
+
+  inputData.addEventListener("change", async function() {
+    const dataEscolhida = this.value;
+    if (!dataEscolhida) return;
+
+    selectHorario.disabled = true;
+    selectHorario.innerHTML = `<option value="">Verificando horários...</option>`;
+
+    try {
+      const client = obterClienteSupabase();
+      const { data, error } = await client.rpc("horarios_ocupados_data", {
+        data_consulta: dataEscolhida
+      });
+
+      if (error) throw error;
+
+      const ocupados = (data || []).map(r => r.horario);
+      selectHorario.innerHTML = `<option value="">Selecione um horário...</option>`;
+
+      GRADE_HORARIOS.forEach(item => {
+        const opt = document.createElement("option");
+        opt.value = item.label;
+        opt.dataset.horas = item.horas;
+        if (ocupados.includes(item.label)) {
+          opt.disabled = true;
+          opt.textContent = `${item.label} — (Reservado)`;
+        } else {
+          opt.textContent = item.label;
+        }
+        selectHorario.appendChild(opt);
+      });
+
+      selectHorario.disabled = false;
+    } catch (err) {
+      console.error("Detalhe do erro:", err);
+      alert("Erro ao consultar disponibilidade: " + (err.message || "verifique o console (F12)."));
+      selectHorario.innerHTML = `<option value="">Erro ao carregar horários</option>`;
+    }
+  });
+
+  document.getElementById("formReserva").addEventListener("submit", async function(e) {
+    e.preventDefault();
+    const btn = document.getElementById("btnSubmit");
+    const maior18Checked = document.getElementById("maior18").checked;
+
+    if (!maior18Checked) {
+      alert("É obrigatório confirmar que o responsável pela locação é maior de 18 anos.");
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "Validando limite diário...";
+
+    try {
+      const client = obterClienteSupabase();
+      const email = document.getElementById("email").value.trim().toLowerCase();
+      const unidade = document.getElementById("unidade").value.trim();
+      const dataReserva = inputData.value;
+      const optSelecionada = selectHorario.options[selectHorario.selectedIndex];
+      const duracaoNova = Number(optSelecionada?.dataset?.horas || 1);
+
+      const { data: horasExistentes, error: erroConsulta } = await client.rpc("horas_reservadas_dia", {
+        data_consulta: dataReserva,
+        email_consulta: email,
+        unidade_consulta: unidade
+      });
+
+      if (erroConsulta) throw erroConsulta;
+
+      const horasJaReservadas = Number(horasExistentes || 0);
+
+      if (horasJaReservadas + duracaoNova > LIMITE_HORAS_DIA) {
+        alert(`Limite atingido: cada pessoa/unidade pode reservar no máximo ${LIMITE_HORAS_DIA} horas por dia. Já existem ${horasJaReservadas}h reservada(s) nesta data.`);
+        btn.disabled = false;
+        btn.textContent = "Confirmar e Avisar Zelador";
+        return;
+      }
+
+      const payload = {
+        morador: document.getElementById("morador").value.trim(),
+        email,
+        unidade,
+        data_reserva: dataReserva,
+        horario: selectHorario.value,
+        duracao_horas: duracaoNova,
+        maior_18: true,
+        convidados: document.getElementById("convidados").value.trim() || "Nenhum convidado externo"
+      };
+
+      const { error } = await client.from("reservas_campo").insert([payload]);
+
+      if (error) {
+        if (error.code === "23505") {
+          alert("Este horário acabou de ser reservado por outro morador. Escolha outro horário.");
+          inputData.dispatchEvent(new Event("change"));
+        } else {
+          alert("Erro ao salvar reserva: " + error.message);
+        }
+        btn.disabled = false;
+        btn.textContent = "Confirmar e Avisar Zelador";
+        return;
+      }
+
+      const [ano, mes, dia] = payload.data_reserva.split("-");
+      const mensagem =
+        `*RESERVA CONFIRMADA - CAMPO DE FUTEBOL*\n\n` +
+        `*Responsável (+18):* ${payload.morador}\n` +
+        `*E-mail:* ${payload.email}\n` +
+        `*Unidade:* ${payload.unidade}\n` +
+        `*Data:* ${dia}/${mes}/${ano}\n` +
+        `*Horário:* ${payload.horario}\n\n` +
+        `*Convidados (Não Moradores):*\n${payload.convidados}`;
+
+      window.open(`https://wa.me/${TELEFONE_ZELADOR}?text=${encodeURIComponent(mensagem)}`, "_blank");
+
+      this.reset();
+      selectHorario.innerHTML = `<option value="">Selecione primeiro uma data...</option>`;
+      selectHorario.disabled = true;
+    } catch (err) {
+      console.error("Detalhe do erro:", err);
+      alert("Erro ao registrar reserva: " + (err.message || "tente novamente."));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Confirmar e Avisar Zelador";
+    }
+  });
+
+  function acessarPainel() {
+    const pin = document.getElementById("pinZelador").value.trim();
+    if (!pin) return alert("Informe o PIN.");
+    pinAutenticado = pin;
+    document.getElementById("loginZelador").classList.add("hidden");
+    document.getElementById("conteudoZelador").classList.remove("hidden");
+    carregarReservasZelador();
+  }
+
+  async function carregarReservasZelador() {
+    const dataFiltro = document.getElementById("filtroData").value;
+    const container = document.getElementById("listaReservas");
+    container.innerHTML = `<p class="aviso">Carregando reservas...</p>`;
+
+    try {
+      const client = obterClienteSupabase();
+      const { data, error } = await client.rpc("listar_reservas_zelador", {
+        data_consulta: dataFiltro,
+        pin_acesso: pinAutenticado
+      });
+
+      if (error) {
+        alert("Não foi possível acessar as reservas: " + error.message);
+        if (error.message.includes("PIN")) {
+          pinAutenticado = "";
+          document.getElementById("loginZelador").classList.remove("hidden");
+          document.getElementById("conteudoZelador").classList.add("hidden");
+        }
+        container.innerHTML = "";
+        return;
+      }
+
+      if (!data || !data.length) {
+        container.innerHTML = `<p class="aviso">Nenhuma reserva registrada para esta data.</p>`;
+        return;
+      }
+
+      container.innerHTML = data.map(r => `
+        <div class="card-reserva">
+          <div class="card-header">
+            <span class="badge">${r.horario} (${r.duracao_horas || 1}h)</span>
+            <button type="button" class="btn-cancelar" onclick="cancelarReserva('${r.id}')">Liberar Horário</button>
+          </div>
+          <div style="margin-top:0.5rem;">
+            <strong>${r.morador}</strong> — ${r.unidade}<br>
+            <span class="aviso">E-mail: ${r.email || "Não informado"} | +18: ${r.maior_18 ? "Sim" : "Não"}</span>
+          </div>
+          <div class="convidados-box">
+            <strong>Convidados externos:</strong><br>${r.convidados}
+          </div>
+        </div>
+      `).join("");
+    } catch (err) {
+      container.innerHTML = `<p class="aviso">Erro ao carregar dados: ${err.message}</p>`;
+    }
+  }
+
+  async function cancelarReserva(id) {
+    if (!confirm("Deseja realmente cancelar esta reserva e liberar o horário?")) return;
+
+    try {
+      const client = obterClienteSupabase();
+      const { error } = await client.rpc("cancelar_reserva_zelador", {
+        reserva_id: id,
+        pin_acesso: pinAutenticado
+      });
+
+      if (error) {
+        alert("Não foi possível cancelar: " + error.message);
+        if (error.message.includes("PIN")) {
+          pinAutenticado = "";
+          document.getElementById("loginZelador").classList.remove("hidden");
+          document.getElementById("conteudoZelador").classList.add("hidden");
+        }
+        return;
+      }
+
+      carregarReservasZelador();
+    } catch (err) {
+      alert("Erro ao cancelar reserva: " + err.message);
+    }
+  }
+</script>
+
+</body>
+</html>
