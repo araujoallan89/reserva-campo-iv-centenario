@@ -36,11 +36,16 @@
     @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
     .hidden { display: none; }
     .card-reserva { border: 1px solid var(--borda); border-radius: 8px; padding: 0.9rem; margin-top: 0.8rem; background: #fafafa; }
-    .card-header { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: #111827; }
+    .card-bloqueio { border: 1px solid #fecaca; border-left: 4px solid #dc2626; border-radius: 8px; padding: 0.9rem; margin-top: 0.8rem; background: #fef2f2; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-weight: 700; color: #111827; flex-wrap: wrap; }
+    .card-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
     .badge { background: #dcfce7; color: #166534; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; }
+    .badge-punicao { background: #fee2e2; color: #991b1b; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; }
     .convidados-box { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed var(--borda); font-size: 0.88rem; white-space: pre-line; }
     .btn-cancelar { background: #ef4444; color: #fff; border: none; padding: 0.35rem 0.65rem; border-radius: 4px; font-size: 0.8rem; cursor: pointer; }
     .btn-cancelar:hover { background: #dc2626; }
+    .btn-problema { background: #991b1b; color: #fff; border: none; padding: 0.35rem 0.65rem; border-radius: 4px; font-size: 0.8rem; cursor: pointer; }
+    .btn-problema:hover { background: #7f1d1d; }
     .aviso { font-size: 0.85rem; color: #6b7280; margin-top: 0.4rem; }
     .table-wrap { overflow-x: auto; margin-top: 0.8rem; border: 1px solid var(--borda); border-radius: 8px; }
     table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
@@ -50,7 +55,7 @@
     @media print {
       body { background: #fff; padding: 0; }
       .container { box-shadow: none; max-width: 100%; margin: 0; padding: 0.5rem; }
-      .tabs, #loginZelador, #filtroData, #relInicio, #relFim, .btn-row, .btn-cancelar, label[for="filtroData"], label[for="relInicio"], label[for="relFim"], #aba-morador { display: none !important; }
+      .tabs, #loginZelador, #filtroData, #relInicio, #relFim, .btn-row, .btn-cancelar, .btn-problema, label[for="filtroData"], label[for="relInicio"], label[for="relFim"], #aba-morador { display: none !important; }
       #aba-zelador, #conteudoZelador { display: block !important; }
     }
   </style>
@@ -150,6 +155,26 @@
       <label for="filtroData">Consultar Reservas do Dia:</label>
       <input type="date" id="filtroData" onchange="carregarReservasZelador()">
       <div id="listaReservas"></div>
+
+      <h3>Penalidades por Problema no Aluguel (Bloqueio de 1 Mês por CPF)</h3>
+      <p class="aviso">Registre um problema ocorrido na locação para bloquear o CPF por <strong>1 mês</strong> contra novas reservas. Você pode registrar a partir de uma reserva acima ou informar o CPF diretamente.</p>
+      <div class="grid-2">
+        <div>
+          <label for="penalCpf">CPF Penalizado (11 dígitos) *</label>
+          <input type="text" id="penalCpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00">
+        </div>
+        <div>
+          <label for="penalMorador">Responsável / Unidade</label>
+          <input type="text" id="penalMorador" placeholder="Ex: Carlos Silva — Bloco A01 - Apt 101">
+        </div>
+      </div>
+      <label for="penalMotivo">Descrição do Problema no Aluguel *</label>
+      <input type="text" id="penalMotivo" placeholder="Ex: Deixou o campo sujo, descumpriu horário ou danificou rede">
+      <div class="btn-row">
+        <button type="button" class="btn-problema" onclick="registrarProblemaAluguel()">Aplicar Bloqueio de 1 Mês</button>
+        <button type="button" class="btn-sec" style="background:#4b5563;" onclick="carregarBloqueiosZelador()">Atualizar Lista de Bloqueios</button>
+      </div>
+      <div id="listaBloqueios"></div>
 
       <h3>Relatório para Arquivamento (Administração)</h3>
       <p class="aviso">Gere um consolidado por período com <strong>mascaramento parcial de CPF (LGPD)</strong> e exporte em CSV ou imprima/salve em PDF.</p>
@@ -334,6 +359,11 @@
     this.value = formatarCPF(this.value);
   });
 
+  const inputPenalCPF = document.getElementById("penalCpf");
+  inputPenalCPF.addEventListener("input", function() {
+    this.value = formatarCPF(this.value);
+  });
+
   function obterAmanhaISO() {
     const agora = new Date();
     const amanha = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
@@ -407,6 +437,21 @@
     }
   });
 
+  function formatarDataBR(dataIso) {
+    if (!dataIso) return "";
+    const [ano, mes, dia] = String(dataIso).split("-");
+    return dia && mes && ano ? `${dia}/${mes}/${ano}` : dataIso;
+  }
+
+  function escaparAtributo(valor) {
+    return String(valor || "")
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
   document.getElementById("formReserva").addEventListener("submit", async function(e) {
     e.preventDefault();
     const btn = document.getElementById("btnSubmit");
@@ -448,10 +493,29 @@
     }
 
     btn.disabled = true;
-    btn.textContent = "Validando limite diário...";
+    btn.textContent = "Verificando bloqueios e limite...";
 
     try {
       const client = obterClienteSupabase();
+
+      // Verifica penalidade de 1 mês vinculada ao CPF
+      const { data: bloqueioData, error: erroBloqueio } = await client.rpc("verificar_bloqueio_cpf", {
+        cpf_consulta: cpfLimpo,
+        data_locacao: dataReserva
+      });
+
+      if (erroBloqueio) throw erroBloqueio;
+
+      const bloqueioAtivo = Array.isArray(bloqueioData) ? bloqueioData[0] : bloqueioData;
+      if (bloqueioAtivo && bloqueioAtivo.bloqueado) {
+        alert(
+          `Reserva bloqueada: o CPF informado possui penalidade por problema em locação anterior até ${formatarDataBR(bloqueioAtivo.bloqueado_ate)}.\nMotivo: ${bloqueioAtivo.motivo}`
+        );
+        btn.disabled = false;
+        btn.textContent = "Confirmar e Avisar Zelador";
+        return;
+      }
+
       const email = document.getElementById("email").value.trim().toLowerCase();
       const unidade = `Bloco ${bloco} - Apt ${apartamento}`;
       const optSelecionada = selectHorario.options[selectHorario.selectedIndex];
@@ -535,12 +599,135 @@
     document.getElementById("loginZelador").classList.add("hidden");
     document.getElementById("conteudoZelador").classList.remove("hidden");
     carregarReservasZelador();
+    carregarBloqueiosZelador();
   }
 
   function resetarPinPainel() {
     pinAutenticado = "";
     document.getElementById("loginZelador").classList.remove("hidden");
     document.getElementById("conteudoZelador").classList.add("hidden");
+  }
+
+  function prepararPenalidadeDaReserva(btn) {
+    inputPenalCPF.value = formatarCPF(btn.dataset.cpf || "");
+    document.getElementById("penalMorador").value = [btn.dataset.morador, btn.dataset.unidade].filter(Boolean).join(" — ");
+    const motivoInput = document.getElementById("penalMotivo");
+    motivoInput.focus();
+    motivoInput.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  async function registrarProblemaAluguel() {
+    const cpfLimpo = apenasDigitos(inputPenalCPF.value);
+    const moradorInfo = document.getElementById("penalMorador").value.trim();
+    const motivo = document.getElementById("penalMotivo").value.trim();
+
+    if (!validarCPF(cpfLimpo)) {
+      alert("Informe um CPF válido com 11 dígitos para aplicar o bloqueio.");
+      inputPenalCPF.focus();
+      return;
+    }
+    if (motivo.length < 3) {
+      alert("Descreva o problema ocorrido no aluguel.");
+      document.getElementById("penalMotivo").focus();
+      return;
+    }
+
+    if (!confirm(`Confirmar penalidade de 1 mês de bloqueio para o CPF ${formatarCPF(cpfLimpo)}?`)) {
+      return;
+    }
+
+    try {
+      const client = obterClienteSupabase();
+      const partes = moradorInfo.split(" — ");
+      const nomeParte = partes[0] || "Não informado";
+      const unidadeParte = partes.slice(1).join(" — ") || "Não informada";
+
+      const { data: dataFimBloqueio, error } = await client.rpc("registrar_bloqueio_cpf_zelador", {
+        cpf_alvo: cpfLimpo,
+        morador_alvo: nomeParte,
+        unidade_alvo: unidadeParte,
+        motivo_problema: motivo,
+        pin_acesso: pinAutenticado
+      });
+
+      if (error) {
+        alert("Não foi possível registrar o bloqueio: " + error.message);
+        if (error.message.includes("PIN")) resetarPinPainel();
+        return;
+      }
+
+      alert(`Bloqueio aplicado com sucesso! CPF ${formatarCPF(cpfLimpo)} impedido de alugar até ${formatarDataBR(dataFimBloqueio)}.`);
+      inputPenalCPF.value = "";
+      document.getElementById("penalMorador").value = "";
+      document.getElementById("penalMotivo").value = "";
+      carregarBloqueiosZelador();
+    } catch (err) {
+      alert("Erro ao registrar bloqueio: " + err.message);
+    }
+  }
+
+  async function carregarBloqueiosZelador() {
+    const container = document.getElementById("listaBloqueios");
+    container.innerHTML = `<p class="aviso">Carregando bloqueios ativos...</p>`;
+
+    try {
+      const client = obterClienteSupabase();
+      const { data, error } = await client.rpc("listar_bloqueios_zelador", {
+        pin_acesso: pinAutenticado
+      });
+
+      if (error) {
+        if (error.message.includes("PIN")) resetarPinPainel();
+        container.innerHTML = `<p class="aviso">Erro ao carregar bloqueios: ${error.message}</p>`;
+        return;
+      }
+
+      const ativos = (data || []).filter(b => b.ativo && b.bloqueado_ate >= hojeISO);
+      if (!ativos.length) {
+        container.innerHTML = `<p class="aviso">Nenhum CPF com bloqueio ativo no momento.</p>`;
+        return;
+      }
+
+      container.innerHTML = ativos.map(b => `
+        <div class="card-bloqueio">
+          <div class="card-header">
+            <span class="badge-punicao">Bloqueado até ${formatarDataBR(b.bloqueado_ate)}</span>
+            <button type="button" class="btn-cancelar" onclick="encerrarBloqueio('${b.id}')">Encerrar Bloqueio</button>
+          </div>
+          <div style="margin-top:0.5rem;">
+            <strong>${b.morador || "Não informado"}</strong> — ${b.unidade || "Não informada"}<br>
+            <span class="aviso">CPF: ${mascararCPF(b.cpf)} | Ocorrência: ${formatarDataBR(b.data_ocorrencia)}</span>
+          </div>
+          <div class="convidados-box">
+            <strong>Motivo:</strong> ${b.motivo}
+          </div>
+        </div>
+      `).join("");
+    } catch (err) {
+      container.innerHTML = `<p class="aviso">Erro ao consultar bloqueios: ${err.message}</p>`;
+    }
+  }
+
+  async function encerrarBloqueio(id) {
+    if (!confirm("Deseja encerrar antecipadamente este bloqueio de CPF?")) return;
+
+    try {
+      const client = obterClienteSupabase();
+      const { error } = await client.rpc("encerrar_bloqueio_zelador", {
+        bloqueio_id: id,
+        pin_acesso: pinAutenticado
+      });
+
+      if (error) {
+        alert("Não foi possível encerrar o bloqueio: " + error.message);
+        if (error.message.includes("PIN")) resetarPinPainel();
+        return;
+      }
+
+      carregarBloqueiosZelador();
+    } catch (err) {
+      alert("Erro ao encerrar bloqueio: " + err.message);
+    }
   }
 
   async function carregarReservasZelador() {
@@ -571,7 +758,16 @@
         <div class="card-reserva">
           <div class="card-header">
             <span class="badge">${r.horario} (${r.duracao_horas || 1}h)</span>
-            <button type="button" class="btn-cancelar" onclick="cancelarReserva('${r.id}')">Liberar Horário</button>
+            <div class="card-actions">
+              <button
+                type="button"
+                class="btn-problema"
+                data-cpf="${escaparAtributo(r.cpf)}"
+                data-morador="${escaparAtributo(r.morador)}"
+                data-unidade="${escaparAtributo(r.unidade)}"
+                onclick="prepararPenalidadeDaReserva(this)">Registrar Problema (1 mês)</button>
+              <button type="button" class="btn-cancelar" onclick="cancelarReserva('${r.id}')">Liberar Horário</button>
+            </div>
           </div>
           <div style="margin-top:0.5rem;">
             <strong>${r.morador}</strong> — ${r.unidade}<br>
@@ -608,12 +804,6 @@
     } catch (err) {
       alert("Erro ao cancelar reserva: " + err.message);
     }
-  }
-
-  function formatarDataBR(dataIso) {
-    if (!dataIso) return "";
-    const [ano, mes, dia] = String(dataIso).split("-");
-    return dia && mes && ano ? `${dia}/${mes}/${ano}` : dataIso;
   }
 
   async function gerarRelatorio() {
