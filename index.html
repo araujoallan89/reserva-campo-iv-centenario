@@ -567,15 +567,17 @@
       }
 
       const [ano, mes, dia] = payload.data_reserva.split("-");
+      const cpfMascaradoWhatsApp = mascararCPF(payload.cpf);
+      const convidadosMascaradosWhatsApp = mascararCPFsNoTexto(payload.convidados);
       const mensagem =
         `*RESERVA CONFIRMADA - CAMPO DE FUTEBOL*\n\n` +
         `*Responsável (+18):* ${payload.morador}\n` +
-        `*CPF:* ${payload.cpf}\n` +
+        `*CPF (LGPD):* ${cpfMascaradoWhatsApp}\n` +
         `*E-mail:* ${payload.email}\n` +
         `*Unidade:* ${payload.unidade}\n` +
         `*Data:* ${dia}/${mes}/${ano}\n` +
         `*Horário:* ${payload.horario}\n\n` +
-        `*Convidados (Não Moradores):*\n${payload.convidados}`;
+        `*Convidados (Não Moradores — CPF LGPD):*\n${convidadosMascaradosWhatsApp}`;
 
       window.open(`https://wa.me/${TELEFONE_ZELADOR}?text=${encodeURIComponent(mensagem)}`, "_blank");
 
