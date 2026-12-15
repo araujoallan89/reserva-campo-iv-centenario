@@ -79,7 +79,7 @@
   <!-- ABA 1: FORMULÁRIO DO MORADOR -->
   <div id="aba-morador">
     <h2>Agendamento do Campo</h2>
-    <p class="aviso">Limite máximo: <strong>2 horas por dia</strong> por responsável/unidade. Agendamento com no mínimo <strong>1 dia de antecedência</strong>, obrigatório ser maior de 18 anos e informar <strong>CPF válido (11 dígitos)</strong>.</p>
+    <p class="aviso">Limite máximo: <strong>2 horas por dia</strong> por responsável/unidade e até <strong>5 convidados por CPF do responsável</strong> (sob responsabilidade de quem reservou). Agendamento com no mínimo <strong>1 dia de antecedência</strong>, obrigatório ser maior de 18 anos e informar <strong>CPF válido (11 dígitos)</strong>.</p>
 
     <form id="formReserva">
       <label for="morador">Nome do Responsável pela Locação *</label>
@@ -124,7 +124,7 @@
         </div>
       </div>
 
-      <label for="convidados">Convidados Não Moradores (Nome e CPF válido por linha)</label>
+      <label for="convidados">Convidados Não Moradores (Nome e CPF válido por linha — até 5 por CPF do responsável)</label>
       <textarea id="convidados" rows="4" placeholder="Ex:&#10;Ana Souza - 123.456.789-01&#10;Pedro Lima - 98765432100&#10;Deixe em branco se houver apenas moradores."></textarea>
 
       <div class="lgpd-box">
@@ -204,6 +204,9 @@
   const SUPABASE_KEY = "sb_publishable_KjcQVLNpYDAr_cDAvhEsnw_xubZGZRR";
   const TELEFONE_ZELADOR = "5521983390061"; // DDI + DDD + Número
   const LIMITE_HORAS_DIA = 2;
+  const LIMITE_CONVIDADOS_POR_CPF = 5;
+  // Horário de corte para o dia seguinte (ex: 12 = horários antes de 12:00 ficam bloqueados no dia seguinte)
+  const CORTE_HORA_PROXIMO_DIA = 12;
 
   const GRADE_HORARIOS = [
     { label: "08:00 às 09:00", horas: 1 },
@@ -313,7 +316,7 @@
     return resto === Number(cpf[10]);
   }
 
-  function validarEFormatarConvidados(textoRaw) {
+  function validarEFormatarConvidados(textoRaw, cpfResponsavelDigitos = "") {
     const limpo = String(textoRaw || "").trim();
     if (!limpo) {
       return { ok: true, textoFormatado: "Nenhum convidado externo" };
@@ -321,6 +324,8 @@
 
     const linhas = limpo.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const formatadas = [];
+    const contagemPorCPF = {};
+    let totalConvidadosResponsavel = 0;
 
     for (let i = 0; i < linhas.length; i++) {
       const linha = linhas[i];
@@ -340,6 +345,18 @@
         };
       }
 
+      contagemPorCPF[cpfDigitos] = (contagemPorCPF[cpfDigitos] || 0) + 1;
+      if (contagemPorCPF[cpfDigitos] > LIMITE_CONVIDADOS_POR_CPF) {
+        return {
+          ok: false,
+          erro: `Limite excedido na linha ${i + 1}: o CPF ${formatarCPF(cpfDigitos)} pode aparecer no máximo ${LIMITE_CONVIDADOS_POR_CPF} vezes na lista de convidados.`
+        };
+      }
+
+      if (cpfResponsavelDigitos && cpfDigitos === cpfResponsavelDigitos) {
+        totalConvidadosResponsavel += 1;
+      }
+
       const nomeParte = linha.replace(matchCPF[0], "").replace(/[-–—|;,]+$/g, "").replace(/^[-–—|;,]+/g, "").trim();
       if (!nomeParte) {
         return {
@@ -349,6 +366,21 @@
       }
 
       formatadas.push(`${nomeParte} — CPF: ${formatarCPF(cpfDigitos)}`);
+    }
+
+    if (totalConvidadosResponsavel > LIMITE_CONVIDADOS_POR_CPF) {
+      return {
+        ok: false,
+        erro: `Limite excedido: cada CPF responsável pode vincular no máximo ${LIMITE_CONVIDADOS_POR_CPF} convidados (sob sua responsabilidade).`
+      };
+    }
+
+    // Se todos os convidados forem informados sem repetir outro CPF, limita também o total da reserva vinculada ao CPF responsável a 5 convidados
+    if (linhas.length > LIMITE_CONVIDADOS_POR_CPF) {
+      return {
+        ok: false,
+        erro: `Limite excedido: cada CPF responsável pode cadastrar no máximo ${LIMITE_CONVIDADOS_POR_CPF} convidados por reserva.`
+      };
     }
 
     return { ok: true, textoFormatado: formatadas.join("\n") };
@@ -369,6 +401,45 @@
     const amanha = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
     return amanha.toLocaleDateString("en-CA");
   }
+
+  function horaInicioDoSlot(labelHorario) {
+    const m = String(labelHorario || "").match(/^(\d{2}):(\d{2})/);
+    return m ? Number(m[1]) : null;
+  }
+
+  function minutoInicioDoSlot(labelHorario) {
+    const m = String(labelHorario || "").match(/^\d{2}:(\d{2})/);
+    return m ? Number(m[1]) : 0;
+  }
+
+  function horarioIndisponivelPorHorario(dataEscolhidaISO, labelHorario) {
+    const agora = new Date();
+    const hojeStr = agora.toLocaleDateString("en-CA");
+    const horaInicio = horaInicioDoSlot(labelHorario);
+    const minInicio = minutoInicioDoSlot(labelHorario);
+
+    if (horaInicio === null) return false;
+
+    const [ano, mes, dia] = String(dataEscolhidaISO || "").split("-").map(Number);
+    if (!ano || !mes || !dia) return false;
+
+    const inicioSlot = new Date(ano, mes - 1, dia, horaInicio, minInicio, 0, 0);
+
+    // Se a data for hoje, trava horários cujo início já passou
+    if (dataEscolhidaISO === hojeStr && agora >= inicioSlot) {
+      return true;
+    }
+
+    // Janela de 24 horas: bloqueia horários cuja antecedência mínima de 24h já se esgotou
+    // (ex: para um horário de amanhã, se o horário equivalente de hoje já passou ou está dentro das 24h)
+    const limite24h = new Date(inicioSlot.getTime() - 24 * 60 * 60 * 1000);
+    if (agora >= limite24h) {
+      return true;
+    }
+
+    return false;
+  }
+
 
   const hojeISO = new Date().toLocaleDateString("en-CA");
   const amanhaISO = obterAmanhaISO();
@@ -420,9 +491,13 @@
         const opt = document.createElement("option");
         opt.value = item.label;
         opt.dataset.horas = item.horas;
+        const bloqueadoHorario = horarioIndisponivelPorHorario(dataEscolhida, item.label);
         if (ocupados.includes(item.label)) {
           opt.disabled = true;
           opt.textContent = `${item.label} — (Reservado)`;
+        } else if (bloqueadoHorario) {
+          opt.disabled = true;
+          opt.textContent = `${item.label} — (Indisponível)`;
         } else {
           opt.textContent = item.label;
         }
@@ -469,6 +544,12 @@
       return;
     }
 
+    if (selectHorario.value && horarioIndisponivelPorHorario(dataReserva, selectHorario.value)) {
+      alert("Este horário não está disponível para a data selecionada.");
+      inputData.dispatchEvent(new Event("change"));
+      return;
+    }
+
     if (!bloco || !apartamento) {
       alert("Selecione o bloco e o apartamento.");
       return;
@@ -480,7 +561,7 @@
       return;
     }
 
-    const validacaoConvidados = validarEFormatarConvidados(document.getElementById("convidados").value);
+    const validacaoConvidados = validarEFormatarConvidados(document.getElementById("convidados").value, cpfLimpo);
     if (!validacaoConvidados.ok) {
       alert(validacaoConvidados.erro);
       document.getElementById("convidados").focus();
